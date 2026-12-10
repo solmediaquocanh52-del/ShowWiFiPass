@@ -1,9 +1,9 @@
 Package: com.vn.showwifipass
 Name: ShowWiFiPass
-Version: 1.0.0
+Version: 1.0.1
 Architecture: iphoneos-arm
-Description: Thêm nút con mắt hiện/ẩn mật khẩu khi nhập Wi-Fi (giống Android)
+Description: Thêm nút con mắt hiện/ẩn mật khẩu khi nhập Wi-Fi, tuỳ chọn mở rộng cho mọi app (giống Android)
 Maintainer: you
 Author: you
 Section: Tweaks
-Depends: mobilesubstrate, preferenceloader, firmware (>= 14.0), firmware (<< 16.0)
+Depends: mobilesubstrate, preferenceloader, firmware (>= 14.0)

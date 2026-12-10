@@ -1,5 +1,14 @@
-# ShowWiFiPass
-Nút con mắt hiện/ẩn mật khẩu ở ô nhập Wi-Fi (iOS 15/16). Có mục cấu hình trong Cài đặt.
+# ShowWiFiPass 1.0.1
+Nút con mắt hiện/ẩn mật khẩu ở ô nhập Wi-Fi (iOS 14+). Có mục cấu hình trong Cài đặt.
+
+## Mới ở 1.0.1: nút mắt ở mọi app
+Bật công tắc **"Hiện nút mắt ở mọi app"** trong Cài đặt > ShowWiFiPass để gắn nút con mắt
+vào mọi ô mật khẩu native (UITextField) trong mọi app: Facebook, Zalo, App Store...
+- Mặc định tắt; app ngân hàng/ví điện tử luôn bị loại trừ, có ô nhập thêm bundle ID loại trừ.
+- Ô nào app đã có sẵn nút mắt/nút xoá thì không gắn chồng.
+- Rời ô nhập là mật khẩu tự ẩn lại. "Mặc định hiện mật khẩu" chỉ áp cho ô Wi-Fi.
+- Không áp dụng cho ô nhập trên web (Safari/Chrome) hay bàn phím PIN tự chế.
+- Bật/tắt công tắc xong nên đóng hẳn app đích rồi mở lại.
 
 ## Build (Theos)
     make package FINALPACKAGE=1                                  # rootful  -> iphoneos-arm

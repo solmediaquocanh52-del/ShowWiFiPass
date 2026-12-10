@@ -3,7 +3,9 @@
 
 #define SWP_DOMAIN CFSTR("com.vn.showwifipass")
 
+// kSWPDone: @1 = ô Wi-Fi (hành vi 1.0.0), @2 = ô mật khẩu mọi app (1.0.1)
 static const void *kSWPDone = &kSWPDone;
+static const void *kSWPButton = &kSWPButton;
 
 static BOOL prefBool(CFStringRef key, BOOL def) {
     CFPreferencesAppSynchronize(SWP_DOMAIN);
@@ -14,6 +16,60 @@ static BOOL prefBool(CFStringRef key, BOOL def) {
     else if (CFGetTypeID(v) == CFNumberGetTypeID()) { int n = 0; CFNumberGetValue(v, kCFNumberIntType, &n); r = (n != 0); }
     CFRelease(v);
     return r;
+}
+
+static NSString *prefString(CFStringRef key) {
+    CFPreferencesAppSynchronize(SWP_DOMAIN);
+    CFPropertyListRef v = CFPreferencesCopyAppValue(key, SWP_DOMAIN);
+    if (!v) return nil;
+    NSString *r = nil;
+    if (CFGetTypeID(v) == CFStringGetTypeID()) r = [(__bridge NSString *)v copy];
+    CFRelease(v);
+    return r;
+}
+
+// App tài chính: chế độ "Mọi app" không bao giờ gắn nút mắt vào các app này.
+// Bundle ID đã đối chiếu iTunes Lookup/Search (bản iOS, store VN) ngày 2026-12-11.
+static BOOL isExcludedApp(NSString *bundleID) {
+    if (!bundleID.length) return YES;
+    NSString *bid = [bundleID lowercaseString];
+    if ([bid containsString:@"bank"]) return YES;
+    static NSSet<NSString *> *blocked = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        blocked = [NSSet setWithArray:@[
+            @"com.vcb.vcb",                        // VCB Digibank
+            @"vn.com.techcombank.bb.app",          // Techcombank Mobile
+            @"com.mbmobile",                       // MB Bank
+            @"mobileapp.acb.com.vn",               // ACB ONE
+            @"com.acb.acbb.prod",                  // ACB ONE Biz
+            @"com.vnp.vpbankonline",               // VPBank NEO
+            @"com.fpt.tpb.emobile",                // TPBank Mobile
+            @"com.tpb.ecorpmobile",                // TPBank Biz
+            @"com.bidv.smartbanking",              // BIDV SmartBanking
+            @"com.bidv.ibank",                     // BIDV iBank
+            @"com.vnp.agribank",                   // Agribank Plus
+            @"com.vietinbank.mobilebanking",       // VietinBank iPay
+            @"com.vietinbank.dbs.efast",           // VietinBank eFAST One
+            @"com.sacombank.ewallet",              // SACOMBANK PAY
+            @"com.sacombank.sacombank",            // SACOMBANK mBanking
+            @"com.mservice.com.vn.momotransfer",   // MoMo
+            @"vn.com.vng.zalopay",                 // ZaloPay
+            @"com.vib.myvib2prod",                 // MyVIB
+            @"com.vnpay.hdbank",                   // HDBank
+        ]];
+    });
+    if ([blocked containsObject:bid]) return YES;
+    // Danh sách người dùng tự thêm trong Cài đặt: bundle ID cách nhau dấu phẩy/chấm phẩy/xuống dòng
+    NSString *extra = prefString(CFSTR("excludeApps"));
+    if (extra.length) {
+        NSCharacterSet *sep = [NSCharacterSet characterSetWithCharactersInString:@",;\n"];
+        for (NSString *part in [extra componentsSeparatedByCharactersInSet:sep]) {
+            NSString *item = [[part stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] lowercaseString];
+            if (item.length && [item isEqualToString:bid]) return YES;
+        }
+    }
+    return NO;
 }
 
 static BOOL classLooksWiFi(Class c) {
@@ -89,30 +145,45 @@ static void setupField(UITextField *tf) {
     if (!tf.secureTextEntry) return;
     if (!prefBool(CFSTR("enabled"), YES)) return;
 
-    BOOL inPrefs = [[NSBundle mainBundle].bundleIdentifier isEqualToString:@"com.apple.Preferences"];
-    if (prefBool(CFSTR("debug"), NO)) NSLog(@"[ShowWiFiPass] secure field: %@", chainDescription(tf));
-    BOOL ok = isWiFiField(tf) || (inPrefs && prefBool(CFSTR("allSecure"), NO));
-    if (!ok) return;
-    if (tf.rightView) return;
+    NSString *bundleID = [NSBundle mainBundle].bundleIdentifier;
+    BOOL inPrefs = [bundleID isEqualToString:@"com.apple.Preferences"];
+    if (prefBool(CFSTR("debug"), NO)) NSLog(@"[ShowWiFiPass] secure field in %@: %@", bundleID, chainDescription(tf));
 
-    objc_setAssociatedObject(tf, kSWPDone, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    BOOL wifiOK = isWiFiField(tf) || (inPrefs && prefBool(CFSTR("allSecure"), NO));
+    BOOL everywhereOK = prefBool(CFSTR("everywhere"), NO) && !isExcludedApp(bundleID);
+    if (!wifiOK && !everywhereOK) return;
+    if (tf.rightView) return; // app đã có sẵn nút mắt/nút xoá: không gắn chồng
+
+    objc_setAssociatedObject(tf, kSWPDone, wifiOK ? @1 : @2, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
     b.frame = CGRectMake(0, 0, 38, 30);
     b.tintColor = [UIColor secondaryLabelColor];
     updateIcon(b, YES);
+    objc_setAssociatedObject(tf, kSWPButton, b, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
     __weak UITextField *wtf = tf;
     __weak UIButton *wb = b;
     [b addAction:[UIAction actionWithHandler:^(__kindof UIAction *a) {
         UITextField *t = wtf; UIButton *bb = wb;
-        if (t && bb) setSecure(t, bb, !t.secureTextEntry);
+        if (!t || !bb) return;
+        // Tắt công tắc trong Cài đặt thì lần bấm kế tiếp tự gỡ nút và ẩn pass lại
+        BOOL modeEverywhere = [objc_getAssociatedObject(t, kSWPDone) intValue] == 2;
+        if (!prefBool(CFSTR("enabled"), YES) || (modeEverywhere && !prefBool(CFSTR("everywhere"), NO))) {
+            if (!t.secureTextEntry) setSecure(t, bb, YES);
+            if (t.rightView == bb) t.rightView = nil;
+            objc_setAssociatedObject(t, kSWPDone, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            objc_setAssociatedObject(t, kSWPButton, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            return;
+        }
+        setSecure(t, bb, !t.secureTextEntry);
     }] forControlEvents:UIControlEventTouchUpInside];
 
     tf.rightView = b;
     tf.rightViewMode = UITextFieldViewModeAlways;
 
-    if (prefBool(CFSTR("defaultVisible"), NO)) setSecure(tf, b, NO);
+    // "Mặc định hiện" chỉ áp cho ô Wi-Fi; ô mật khẩu app khác luôn bắt đầu ở dạng ẩn
+    if (wifiOK && prefBool(CFSTR("defaultVisible"), NO)) setSecure(tf, b, NO);
 }
 
 %hook UITextField
@@ -125,4 +196,21 @@ static void setupField(UITextField *tf) {
     setupField(self);
     return r;
 }
+- (void)setSecureTextEntry:(BOOL)secure {
+    %orig;
+    if (secure) setupField(self);
+}
+- (BOOL)resignFirstResponder {
+    BOOL r = %orig;
+    // Ô mọi-app: rời ô nhập là tự ẩn pass lại, tránh lộ trong ảnh chụp app switcher
+    NSNumber *mode = objc_getAssociatedObject(self, kSWPDone);
+    UIButton *b = objc_getAssociatedObject(self, kSWPButton);
+    if (mode.intValue == 2 && b && !self.secureTextEntry) setSecure(self, b, YES);
+    return r;
+}
 %end
+
+%ctor {
+    if (prefBool(CFSTR("debug"), NO))
+        NSLog(@"[ShowWiFiPass] 1.0.1 nạp vào %@", [NSBundle mainBundle].bundleIdentifier);
+}

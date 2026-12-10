@@ -33,6 +33,44 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Mọi app</string>
+			<key>footerText</key>
+			<string>Gắn nút con mắt vào mọi ô mật khẩu trong mọi app (Facebook, Zalo, App Store...). App ngân hàng và ví điện tử luôn bị loại trừ. Rời ô nhập là mật khẩu tự ẩn lại. Bật/tắt xong nên đóng hẳn app rồi mở lại.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>defaults</key>
+			<string>com.vn.showwifipass</string>
+			<key>key</key>
+			<string>everywhere</string>
+			<key>default</key>
+			<false/>
+			<key>label</key>
+			<string>Hiện nút mắt ở mọi app</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>defaults</key>
+			<string>com.vn.showwifipass</string>
+			<key>key</key>
+			<string>excludeApps</string>
+			<key>label</key>
+			<string>Loại trừ thêm (bundle ID)</string>
+			<key>placeholder</key>
+			<string>com.example.app, ...</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Chỉ áp dụng cho ô mật khẩu Wi-Fi. Ô mật khẩu ở app khác luôn bắt đầu ở dạng ẩn.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>defaults</key>
 			<string>com.vn.showwifipass</string>
